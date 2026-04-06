@@ -112,7 +112,7 @@ final class AppEnvironment: ObservableObject {
             store: store
         )
 
-        AppEnvironment(
+        return AppEnvironment(
             coordinator: AppCoordinator(),
             store: store,
             projectRepository: projectRepository,
