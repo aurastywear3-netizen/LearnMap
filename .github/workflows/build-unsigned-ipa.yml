@@ -20,6 +20,7 @@ jobs:
 
       - name: Archive without code signing
         run: |
+          set -o pipefail
           xcodebuild \
             -project "LearnMapApp.xcodeproj" \
             -scheme "LearnMapApp" \
@@ -31,9 +32,23 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGN_ENTITLEMENTS=""
+            CODE_SIGN_ENTITLEMENTS="" \
+            2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Show compile errors
+        if: failure()
+        run: |
+          echo "==== LAST 200 LINES ===="
+          tail -n 200 "$RUNNER_TEMP/build.log" || true
+          echo
+          echo "==== GREP error: ===="
+          grep -n "error:" "$RUNNER_TEMP/build.log" || true
+          echo
+          echo "==== GREP warning: ===="
+          grep -n "warning:" "$RUNNER_TEMP/build.log" || true
 
       - name: Build unsigned IPA manually
+        if: success()
         run: |
           APP_PATH=$(find "$RUNNER_TEMP/LearnMapApp.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
 
@@ -48,7 +63,15 @@ jobs:
           cd "$RUNNER_TEMP"
           /usr/bin/zip -r "LearnMapApp-unsigned.ipa" Payload
 
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: LearnMapApp-build-log
+          path: ${{ runner.temp }}/build.log
+
       - name: Upload unsigned IPA
+        if: success()
         uses: actions/upload-artifact@v6
         with:
           name: LearnMapApp-unsigned-ipa
